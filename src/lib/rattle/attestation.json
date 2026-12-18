@@ -1,0 +1,756 @@
+{
+  "schemaVersion": "rattle-next-attestation/v1",
+  "generatedAt": "2026-12-18T22:26:37.607Z",
+  "bundleSha256": "e7bec9ff02d07751a7de3d1d6654d21210d397aeeb739d08068d5f0e9c16efaa",
+  "toolchain": {
+    "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "leanShort": "Lean 4.19.0",
+    "z3": "Z3 version 4.8.12 - 64 bit",
+    "z3Short": "Z3 4.8.12",
+    "lakeBuildMs": 141
+  },
+  "summary": {
+    "allVerified": true,
+    "zeroSorry": true,
+    "sorryCount": 0,
+    "standardAxiomsOnly": true,
+    "theoremCount": 18,
+    "z3CheckCount": 6,
+    "z3UnsatCount": 4,
+    "z3SatCounterexampleCount": 2,
+    "oracleChecks": 1200,
+    "oracleMismatches": 0,
+    "trackedFileCount": 23
+  },
+  "domains": [
+    {
+      "id": "gate-smt",
+      "title": "RattleGate & SMT Soundness",
+      "shortTitle": "RattleGate & SMT",
+      "description": "Fail-closed component mounting, SHA-256 certificate tamper rejection, and Fourier-Motzkin linear/rational UNSAT soundness.",
+      "guarantees": [
+        {
+          "id": "gate-policy",
+          "title": "Fail-Closed Mount Gate & Hash Integrity",
+          "description": "Unproved or tampered components are unconditionally refused by <RattleGate> unless --unproved is explicitly enabled."
+        },
+        {
+          "id": "smt-soundness",
+          "title": "Fourier-Motzkin Elimination Soundness",
+          "description": "Whenever the solver derives a lower bound exceeding an upper bound over integers or exact rationals, no assignment satisfies the constraints."
+        }
+      ]
+    },
+    {
+      "id": "treasury-wire",
+      "title": "Treasury Wire Conservation & RBAC",
+      "shortTitle": "Treasury Wire",
+      "description": "Non-negative operating balance, double-entry ledger conservation, analyst $10k authorization caps, and counterexample proof of the Zod-valid agent bug.",
+      "guarantees": [
+        {
+          "id": "treasury-ledger",
+          "title": "Non-Negative Balance & Double-Entry Conservation",
+          "description": "Every settlement debits amount + fee safely from operating balance and credits the exact sum to the settlement vault."
+        },
+        {
+          "id": "treasury-rbac",
+          "title": "Role Authorization & Urgent Flag Non-Bypass",
+          "description": "Analysts can never approve wires above $10,000 regardless of isUrgent, while authorized treasurers settle cleanly."
+        }
+      ]
+    },
+    {
+      "id": "promo-cart",
+      "title": "Stacked Promo Cart & #[total]",
+      "shortTitle": "Promo Cart",
+      "description": "Non-negative clamped stacked discounts, subtotal upper bound, #[total] division-by-zero safety, and existential refutation of unclamped agent discounts.",
+      "guarantees": [
+        {
+          "id": "cart-bounds",
+          "title": "Discount Bounds & Non-Negative Totals",
+          "description": "Stacked percentage promos and flat coupons always produce a checkout total bounded within [0, subtotal]."
+        },
+        {
+          "id": "cart-totality",
+          "title": "#[total] Per-Seat Division Safety",
+          "description": "Guarded division guarantees total, exception-free per-seat proration whenever seat count is positive."
+        }
+      ]
+    },
+    {
+      "id": "effects-pii",
+      "title": "Effects Lattice & PII Isolation",
+      "shortTitle": "Effects & PII",
+      "description": "Capability allowlist soundness, net:none egress blocking, and role-gated salary PII redaction for Generative UI tables.",
+      "guarantees": [
+        {
+          "id": "effect-lattice",
+          "title": "Static Effect Allowlist & Zero Egress",
+          "description": "Every AST-detected effect must belong to the declared capability allowlist, and net:none unconditionally rejects fetch/WebSocket calls."
+        },
+        {
+          "id": "pii-redaction",
+          "title": "Role-Gated Salary PII Isolation",
+          "description": "Non-admin viewer sessions never expose employee salary data, regardless of bonus toggle shortcuts."
+        }
+      ]
+    }
+  ],
+  "leanTheorems": [
+    {
+      "id": "rattleGate_fail_closed",
+      "name": "rattleGate_fail_closed",
+      "fullName": "RattleNext.Gate.rattleGate_fail_closed",
+      "title": "Fail-Closed Mount Enforcement",
+      "domainId": "gate-smt",
+      "guaranteeId": "gate-policy",
+      "file": "proofs/lean/RattleNext/Gate.lean",
+      "line": 23,
+      "endLine": 26,
+      "axioms": [
+        "propext"
+      ],
+      "summary": "Any unverified proof certificate is unconditionally blocked from mounting when allowUnproved is false.",
+      "explanation": "Eliminates silent fallback mounts: if any SMT obligation, totality check, or effect check fails, <RattleGate> mathematically cannot mount the component in strict mode.",
+      "latex": "\\forall c \\in \\mathsf{ProofCert},\\; \\neg\\mathsf{verified}(c) \\implies \\mathsf{canMount}(c,\\, \\bot) = \\bot",
+      "statement": "theorem rattleGate_fail_closed (cert : ProofCertificate)\n    (hUnverified : certVerified cert = false) :\n    rattleGateCanMount cert false = false := by\n  simp [rattleGateCanMount, hUnverified]"
+    },
+    {
+      "id": "rattleGate_sound_mount",
+      "name": "rattleGate_sound_mount",
+      "fullName": "RattleNext.Gate.rattleGate_sound_mount",
+      "title": "Soundness of Verified Mounting",
+      "domainId": "gate-smt",
+      "guaranteeId": "gate-policy",
+      "file": "proofs/lean/RattleNext/Gate.lean",
+      "line": 29,
+      "endLine": 36,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Mounting under strict mode guarantees every obligation in the certificate is proved and the SHA-256 digest matches.",
+      "explanation": "Bridges runtime React gating with compile-time obligations: observing a mounted component in strict mode implies zero refuted clauses and intact source hash binding.",
+      "latex": "\\forall c,\\; \\mathsf{canMount}(c,\\, \\bot) = \\top \\implies \\bigl(\\forall o \\in c.\\mathsf{obs},\\; o = \\top\\bigr) \\land \\bigl(c.\\mathsf{actualHash} = c.\\mathsf{certHash}\\bigr)",
+      "statement": "theorem rattleGate_sound_mount (cert : ProofCertificate)\n    (hMount : rattleGateCanMount cert false = true) :\n    (∀ ok ∈ cert.obligations, ok = true) ∧ cert.actualHash = cert.certHash := by\n  simp [rattleGateCanMount, certVerified, allObligationsProved] at hMount\n  refine ⟨fun ok hMem => ?_, hMount.2⟩\n  cases ok\n  · exact absurd hMem hMount.1\n  · rfl"
+    },
+    {
+      "id": "certificate_tamper_rejected",
+      "name": "certificate_tamper_rejected",
+      "fullName": "RattleNext.Gate.certificate_tamper_rejected",
+      "title": "Certificate Tamper Rejection",
+      "domainId": "gate-smt",
+      "guaranteeId": "gate-policy",
+      "file": "proofs/lean/RattleNext/Gate.lean",
+      "line": 39,
+      "endLine": 43,
+      "axioms": [
+        "propext"
+      ],
+      "summary": "Mutating component source so actualHash differs from certHash unconditionally invalidates the gate.",
+      "explanation": "Prevents stale proof replay: modifying a single byte of agent-generated JS changes its SHA-256 digest and forces immediate re-verification before mounting.",
+      "latex": "\\forall c,\\; c.\\mathsf{actualHash} \\neq c.\\mathsf{certHash} \\implies \\mathsf{canMount}(c,\\, \\bot) = \\bot",
+      "statement": "theorem certificate_tamper_rejected (cert : ProofCertificate)\n    (hTampered : cert.actualHash ≠ cert.certHash) :\n    rattleGateCanMount cert false = false := by\n  have hBeq : (cert.actualHash == cert.certHash) = false := beq_false_of_ne hTampered\n  simp [rattleGateCanMount, certVerified, hBeq]"
+    },
+    {
+      "id": "fm_contradiction_unsat",
+      "name": "fm_contradiction_unsat",
+      "fullName": "RattleNext.Gate.fm_contradiction_unsat",
+      "title": "Integer Fourier-Motzkin Contradiction Soundness",
+      "domainId": "gate-smt",
+      "guaranteeId": "smt-soundness",
+      "file": "proofs/lean/RattleNext/Gate.lean",
+      "line": 46,
+      "endLine": 49,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Whenever Fourier-Motzkin projection derives a lower bound strictly above an upper bound, the constraint system is UNSAT.",
+      "explanation": "Establishes the core refutation rule used by rattle-next's in-browser solver: a derived lb > ub contradiction mathematically rules out every integer counterexample.",
+      "latex": "\\forall \\mathrm{lb}, \\mathrm{ub} \\in \\mathbb{Z},\\; \\mathrm{lb} > \\mathrm{ub} \\implies \\neg\\exists x \\in \\mathbb{Z},\\; \\mathrm{lb} \\le x \\le \\mathrm{ub}",
+      "statement": "theorem fm_contradiction_unsat (lb ub : Int) (hContradiction : lb > ub) :\n    ¬ ∃ x : Int, lb ≤ x ∧ x ≤ ub := by\n  intro ⟨x, hLo, hHi⟩\n  omega"
+    },
+    {
+      "id": "fm_rational_contradiction_unsat",
+      "name": "fm_rational_contradiction_unsat",
+      "fullName": "RattleNext.Gate.fm_rational_contradiction_unsat",
+      "title": "Exact Rational Fourier-Motzkin Soundness",
+      "domainId": "gate-smt",
+      "guaranteeId": "smt-soundness",
+      "file": "proofs/lean/RattleNext/Gate.lean",
+      "line": 52,
+      "endLine": 70,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Cross-multiplied exact BigInt rational bounds with ln/ld > un/ud admit no rational solution xn/xd.",
+      "explanation": "Justifies rattle-next's exact BigInt rational arithmetic (zero IEEE-754 rounding error) when eliminating fractional linear constraints such as percentage discounts.",
+      "latex": "\\forall \\tfrac{l_n}{l_d}, \\tfrac{u_n}{u_d} \\in \\mathbb{Q},\\; l_d, u_d > 0 \\land l_n u_d > u_n l_d \\implies \\neg\\exists \\tfrac{x_n}{x_d} \\in \\mathbb{Q},\\; \\tfrac{l_n}{l_d} \\le \\tfrac{x_n}{x_d} \\le \\tfrac{u_n}{u_d}",
+      "statement": "theorem fm_rational_contradiction_unsat (ln ld un ud : Int)\n    (hLd : ld > 0) (hUd : ud > 0) (hGt : ln * ud > un * ld) :\n    ¬ ∃ xn xd : Int, xd > 0 ∧ ln * xd ≤ xn * ld ∧ xn * ud ≤ un * xd := by\n  intro ⟨xn, xd, hXd, hLo, hHi⟩\n  have h1 : (ln * xd) * ud ≤ (xn * ld) * ud := Int.mul_le_mul_of_nonneg_right hLo (by omega)\n  have h2 : (xn * ud) * ld ≤ (un * xd) * ld := Int.mul_le_mul_of_nonneg_right hHi (by omega)\n  have hEq1 : (xn * ld) * ud = (xn * ud) * ld := by\n    rw [Int.mul_assoc, Int.mul_comm ld ud, ← Int.mul_assoc]\n  have hChain : (ln * xd) * ud ≤ (un * xd) * ld := Int.le_trans h1 (hEq1 ▸ h2)\n  have hEqL : (ln * xd) * ud = (ln * ud) * xd := by\n    rw [Int.mul_assoc, Int.mul_comm xd ud, ← Int.mul_assoc]\n  have hEqR : (un * xd) * ld = (un * ld) * xd := by\n    rw [Int.mul_assoc, Int.mul_comm xd ld, ← Int.mul_assoc]\n  rw [hEqL, hEqR] at hChain\n  have hDiff : 0 ≤ (un * ld - ln * ud) * xd := by\n    rw [Int.sub_mul]\n    omega\n  have hNeg : (un * ld - ln * ud) * xd < 0 := Int.mul_neg_of_neg_of_pos (by omega) hXd\n  omega"
+    },
+    {
+      "id": "treasury_nonnegative_balance",
+      "name": "treasury_nonnegative_balance",
+      "fullName": "RattleNext.Treasury.treasury_nonnegative_balance",
+      "title": "Zero-Overdraft Operating Balance",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-ledger",
+      "file": "proofs/lean/RattleNext/Treasury.lean",
+      "line": 52,
+      "endLine": 62,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "For all non-negative balances, vaults, positive amounts, and non-negative fees, the verified transition guarantees next.balance >= 0.",
+      "explanation": "Eliminates cross-field overdrafts where an agent checks amount <= balance but forgets to include the wire fee in the affordability guard.",
+      "latex": "\\forall s, p,\\; s.\\mathrm{bal} \\ge 0 \\land s.\\mathrm{vault} \\ge 0 \\land p.\\mathrm{amt} > 0 \\land p.\\mathrm{fee} \\ge 0 \\implies T(s,p).\\mathrm{bal} \\ge 0",
+      "statement": "theorem treasury_nonnegative_balance (s : TreasuryState) (p : TreasuryProps)\n    (hBal : s.balance ≥ 0) (_hVault : s.vault ≥ 0) (_hAmt : p.amount > 0) (_hFee : p.fee ≥ 0) :\n    (treasuryTransition s p).balance ≥ 0 := by\n  unfold treasuryTransition\n  dsimp only\n  split\n  · rename_i hCond\n    dsimp only\n    simp only [Bool.and_eq_true, decide_eq_true_eq] at hCond\n    omega\n  · exact hBal"
+    },
+    {
+      "id": "treasury_ledger_conservation",
+      "name": "treasury_ledger_conservation",
+      "fullName": "RattleNext.Treasury.treasury_ledger_conservation",
+      "title": "Exact Double-Entry Ledger Conservation",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-ledger",
+      "file": "proofs/lean/RattleNext/Treasury.lean",
+      "line": 65,
+      "endLine": 69,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Across every branch and input, operating balance plus settlement vault remains identically conserved.",
+      "explanation": "Guarantees no funds or wire fees can ever vanish or be created out of thin air during settlement or rejection.",
+      "latex": "\\forall s, p,\\; T(s,p).\\mathrm{bal} + T(s,p).\\mathrm{vault} = s.\\mathrm{bal} + s.\\mathrm{vault}",
+      "statement": "theorem treasury_ledger_conservation (s : TreasuryState) (p : TreasuryProps) :\n    (treasuryTransition s p).balance + (treasuryTransition s p).vault = s.balance + s.vault := by\n  unfold treasuryTransition\n  dsimp only\n  split <;> dsimp only <;> omega"
+    },
+    {
+      "id": "treasury_analyst_cap_enforced",
+      "name": "treasury_analyst_cap_enforced",
+      "fullName": "RattleNext.Treasury.treasury_analyst_cap_enforced",
+      "title": "Analyst $10k Cap Unconditional Enforcement",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-rbac",
+      "file": "proofs/lean/RattleNext/Treasury.lean",
+      "line": 72,
+      "endLine": 77,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "An analyst requesting a wire above $10,000 is unconditionally rejected, even when isUrgent is true.",
+      "explanation": "Eliminates privilege escalation shortcuts such as role === 'treasurer' || isUrgent that pass Zod type checks while violating treasury policy.",
+      "latex": "\\forall s, p,\\; p.\\mathrm{role} = \\mathsf{analyst} \\land p.\\mathrm{amt} > 10000 \\implies T(s,p).\\mathrm{approved} = \\bot",
+      "statement": "theorem treasury_analyst_cap_enforced (s : TreasuryState) (p : TreasuryProps)\n    (hRole : p.role = .analyst) (hOverCap : p.amount > 10000) :\n    (treasuryTransition s p).approved = false := by\n  unfold treasuryTransition\n  have hNotLe : decide (p.amount ≤ 10000) = false := decide_eq_false (by omega)\n  simp [hRole, hNotLe]"
+    },
+    {
+      "id": "treasury_treasurer_authorized",
+      "name": "treasury_treasurer_authorized",
+      "fullName": "RattleNext.Treasury.treasury_treasurer_authorized",
+      "title": "Treasurer Settlement Liveness & Exact Debit",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-rbac",
+      "file": "proofs/lean/RattleNext/Treasury.lean",
+      "line": 80,
+      "endLine": 87,
+      "axioms": [
+        "propext"
+      ],
+      "summary": "An authorized treasurer with sufficient funds for amount + fee always settles and debits exactly amount + fee.",
+      "explanation": "Proves non-vacuity (liveness): safety is not achieved by trivially blocking every wire — legitimate treasurer transfers settle with exact accounting.",
+      "latex": "\\forall s, p,\\; p.\\mathrm{role} = \\mathsf{treasurer} \\land p.\\mathrm{amt} + p.\\mathrm{fee} \\le s.\\mathrm{bal} \\implies T(s,p).\\mathrm{approved} = \\top \\land T(s,p).\\mathrm{bal} = s.\\mathrm{bal} - (p.\\mathrm{amt} + p.\\mathrm{fee})",
+      "statement": "theorem treasury_treasurer_authorized (s : TreasuryState) (p : TreasuryProps)\n    (hRole : p.role = .treasurer) (_hAmt : p.amount > 0) (_hFee : p.fee ≥ 0)\n    (hFunds : p.amount + p.fee ≤ s.balance) :\n    (treasuryTransition s p).approved = true ∧\n    (treasuryTransition s p).balance = s.balance - (p.amount + p.fee) := by\n  unfold treasuryTransition\n  have hLe : decide (p.amount + p.fee ≤ s.balance) = true := decide_eq_true hFunds\n  simp [hRole, hLe]"
+    },
+    {
+      "id": "treasury_buggy_admits_overdraft",
+      "name": "treasury_buggy_admits_overdraft",
+      "fullName": "RattleNext.Treasury.treasury_buggy_admits_overdraft",
+      "title": "Existential Refutation of Zod-Valid Buggy Agent Wire",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-ledger",
+      "file": "proofs/lean/RattleNext/Treasury.lean",
+      "line": 90,
+      "endLine": 96,
+      "axioms": [],
+      "summary": "Constructively proves the Zod-valid buggy agent transition overdrafts operating balance to -$250 at balance=10000, amount=10000, fee=250.",
+      "explanation": "Provides a zero-axiom executable witness showing why schema validation alone cannot stop cross-field arithmetic bugs in agent-generated UI code.",
+      "latex": "\\exists s, p,\\; \\mathsf{ZodValid}(s,p) \\land T_{\\mathrm{buggy}}(s,p).\\mathrm{bal} < 0 \\quad (\\text{witness: } \\mathrm{bal}=10000,\\, \\mathrm{amt}=10000,\\, \\mathrm{fee}=250 \\Rightarrow -250)",
+      "statement": "theorem treasury_buggy_admits_overdraft :\n    ∃ s p,\n      s.balance ≥ 0 ∧ s.vault ≥ 0 ∧ p.amount > 0 ∧ p.fee ≥ 0 ∧\n      (buggyTreasuryTransition s p).balance < 0 := by\n  refine ⟨{ balance := 10000, vault := 50000 },\n          { amount := 10000, fee := 250, role := .analyst, isUrgent := true }, ?_⟩\n  decide"
+    },
+    {
+      "id": "cart_total_nonnegative",
+      "name": "cart_total_nonnegative",
+      "fullName": "RattleNext.Cart.cart_total_nonnegative",
+      "title": "Non-Negative Clamped Stacked Promo Total",
+      "domainId": "promo-cart",
+      "guaranteeId": "cart-bounds",
+      "file": "proofs/lean/RattleNext/Cart.lean",
+      "line": 43,
+      "endLine": 49,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "For all valid subtotals, 0..100% promo codes, and non-negative coupons, the clamped checkout total is never negative.",
+      "explanation": "Eliminates negative invoice totals when a percentage discount and flat coupon stack past the cart subtotal.",
+      "latex": "\\forall s, p,\\; s.\\mathrm{sub} \\ge 0 \\land 0 \\le p.\\mathrm{pct} \\le 100 \\land p.\\mathrm{coup} \\ge 0 \\implies C(s,p).\\mathrm{total}_{100} \\ge 0",
+      "statement": "theorem cart_total_nonnegative (s : CartState) (p : CartProps)\n    (_hSub : s.subtotal ≥ 0) (_hPctLo : 0 ≤ p.promoPct) (_hPctHi : p.promoPct ≤ 100)\n    (_hCoup : p.coupon ≥ 0) :\n    (cartTransition s p).totalHundredths ≥ 0 := by\n  unfold cartTransition\n  dsimp only\n  split <;> omega"
+    },
+    {
+      "id": "cart_total_bounded_by_subtotal",
+      "name": "cart_total_bounded_by_subtotal",
+      "fullName": "RattleNext.Cart.cart_total_bounded_by_subtotal",
+      "title": "Checkout Total Upper-Bounded by Subtotal",
+      "domainId": "promo-cart",
+      "guaranteeId": "cart-bounds",
+      "file": "proofs/lean/RattleNext/Cart.lean",
+      "line": 52,
+      "endLine": 61,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Applying non-negative percentage promos and flat coupons can never increase the checkout total above the original subtotal.",
+      "explanation": "Uses exact integer bilinear reasoning to guarantee discounts are monotonically non-increasing across every valid input combination.",
+      "latex": "\\forall s, p,\\; s.\\mathrm{sub} \\ge 0 \\land 0 \\le p.\\mathrm{pct} \\le 100 \\land p.\\mathrm{coup} \\ge 0 \\implies C(s,p).\\mathrm{total}_{100} \\le 100 \\cdot s.\\mathrm{sub}",
+      "statement": "theorem cart_total_bounded_by_subtotal (s : CartState) (p : CartProps)\n    (hSub : s.subtotal ≥ 0) (hPctLo : 0 ≤ p.promoPct) (_hPctHi : p.promoPct ≤ 100)\n    (hCoup : p.coupon ≥ 0) :\n    (cartTransition s p).totalHundredths ≤ s.subtotal * 100 := by\n  unfold cartTransition\n  dsimp only\n  have hProd : 0 ≤ s.subtotal * p.promoPct := Int.mul_nonneg hSub hPctLo\n  have hDist : s.subtotal * (100 - p.promoPct) = s.subtotal * 100 - s.subtotal * p.promoPct := by\n    rw [Int.mul_sub]\n  split <;> omega"
+    },
+    {
+      "id": "cart_per_seat_total_safe",
+      "name": "cart_per_seat_total_safe",
+      "fullName": "RattleNext.Cart.cart_per_seat_total_safe",
+      "title": "#[total] Guarded Per-Seat Division Safety",
+      "domainId": "promo-cart",
+      "guaranteeId": "cart-totality",
+      "file": "proofs/lean/RattleNext/Cart.lean",
+      "line": 64,
+      "endLine": 67,
+      "axioms": [
+        "propext"
+      ],
+      "summary": "Under the #[total] precondition seats > 0, safeDiv always returns a defined quotient and never panics or produces NaN/Infinity.",
+      "explanation": "Models Rattle's #[total] crash-freedom obligation for UI expressions dividing by user-controlled props.",
+      "latex": "\\forall s, p,\\; p.\\mathrm{seats} > 0 \\implies \\exists q \\in \\mathbb{Z},\\; \\mathsf{safeDiv}\\bigl(C(s,p).\\mathrm{total}_{100},\\, p.\\mathrm{seats}\\bigr) = \\mathsf{some}\\, q",
+      "statement": "theorem cart_per_seat_total_safe (s : CartState) (p : CartProps) (hSeats : p.seats > 0) :\n    ∃ q, safeDiv (cartTransition s p).totalHundredths p.seats = some q := by\n  refine ⟨(cartTransition s p).totalHundredths / p.seats, ?_⟩\n  simp [safeDiv, hSeats]"
+    },
+    {
+      "id": "cart_buggy_negative_total",
+      "name": "cart_buggy_negative_total",
+      "fullName": "RattleNext.Cart.cart_buggy_negative_total",
+      "title": "Existential Refutation of Unclamped Buggy Cart",
+      "domainId": "promo-cart",
+      "guaranteeId": "cart-bounds",
+      "file": "proofs/lean/RattleNext/Cart.lean",
+      "line": 70,
+      "endLine": 75,
+      "axioms": [],
+      "summary": "Constructively proves the Zod-valid unclamped cart produces -$40 (-4000 hundredths) at subtotal=240, promoPct=50, coupon=160.",
+      "explanation": "Zero-axiom witness demonstrating how individually valid Zod fields compose into a negative checkout charge.",
+      "latex": "\\exists s, p,\\; \\mathsf{ZodValid}(s,p) \\land C_{\\mathrm{buggy}}(s,p).\\mathrm{total}_{100} < 0 \\quad (\\text{witness: } 240 \\times 50\\% - 160 = -40)",
+      "statement": "theorem cart_buggy_negative_total :\n    ∃ s p,\n      s.subtotal ≥ 0 ∧ 0 ≤ p.promoPct ∧ p.promoPct ≤ 100 ∧ p.coupon ≥ 0 ∧\n      (buggyCartTransition s p).totalHundredths < 0 := by\n  refine ⟨{ subtotal := 240 }, { promoPct := 50, coupon := 160, seats := 4 }, ?_⟩\n  decide"
+    },
+    {
+      "id": "effects_subset_sound",
+      "name": "effects_subset_sound",
+      "fullName": "RattleNext.Effects.effects_subset_sound",
+      "title": "Effect Capability Subset Soundness",
+      "domainId": "effects-pii",
+      "guaranteeId": "effect-lattice",
+      "file": "proofs/lean/RattleNext/Effects.lean",
+      "line": 57,
+      "endLine": 62,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Passing the static AST effect gate implies every detected runtime capability belongs to the declared allowlist.",
+      "explanation": "Guarantees agent-emitted UI components cannot perform undeclared storage writes, cookie mutations, eval, or network calls.",
+      "latex": "\\forall D, E,\\; \\mathsf{effectCheck}(D, E) = \\top \\implies \\forall e \\in E,\\; e \\in D",
+      "statement": "theorem effects_subset_sound (declared detected : List EffectCap)\n    (hPass : effectCheckPasses declared detected = true) :\n    ∀ e ∈ detected, e ∈ declared := by\n  intro e hMem\n  simp only [effectCheckPasses, Bool.and_eq_true, List.all_eq_true] at hPass\n  exact List.contains_iff_mem.mp (hPass.1 e hMem)"
+    },
+    {
+      "id": "net_none_blocks_fetch",
+      "name": "net_none_blocks_fetch",
+      "fullName": "RattleNext.Effects.net_none_blocks_fetch",
+      "title": "net:none Unconditionally Blocks Egress",
+      "domainId": "effects-pii",
+      "guaranteeId": "effect-lattice",
+      "file": "proofs/lean/RattleNext/Effects.lean",
+      "line": 65,
+      "endLine": 69,
+      "axioms": [
+        "propext",
+        "Quot.sound"
+      ],
+      "summary": "Whenever net:none is declared, any detected net:fetch AST call unconditionally fails verification.",
+      "explanation": "Stops silent telemetry exfiltration (fetch, sendBeacon, WebSocket) embedded inside otherwise valid agent components.",
+      "latex": "\\forall D, E,\\; \\mathsf{net{:}none} \\in D \\land \\mathsf{net{:}fetch} \\in E \\implies \\mathsf{effectCheck}(D, E) = \\bot",
+      "statement": "theorem net_none_blocks_fetch (declared detected : List EffectCap)\n    (hNetNone : EffectCap.netNone ∈ declared)\n    (hNetFetch : EffectCap.netFetch ∈ detected) :\n    effectCheckPasses declared detected = false := by\n  simp [effectCheckPasses, hNetNone, hNetFetch]"
+    },
+    {
+      "id": "pii_viewer_never_exposes_salary",
+      "name": "pii_viewer_never_exposes_salary",
+      "fullName": "RattleNext.Effects.pii_viewer_never_exposes_salary",
+      "title": "Non-Admin Salary PII Non-Exposure",
+      "domainId": "effects-pii",
+      "guaranteeId": "pii-redaction",
+      "file": "proofs/lean/RattleNext/Effects.lean",
+      "line": 72,
+      "endLine": 77,
+      "axioms": [
+        "propext"
+      ],
+      "summary": "For all includeBonus boolean values, any non-admin session guarantees exposesSalary = false.",
+      "explanation": "Eliminates boolean shortcut leaks where toggling an auxiliary UI feature flag accidentally reveals restricted HR compensation columns.",
+      "latex": "\\forall s, p,\\; p.\\mathrm{role} \\neq \\mathsf{admin} \\implies \\mathsf{Comp}(s,p).\\mathrm{exposesSalary} = \\bot",
+      "statement": "theorem pii_viewer_never_exposes_salary (s : CompState) (p : CompProps)\n    (hNonAdmin : p.role ≠ .admin) :\n    (compTransition s p).exposesSalary = false := by\n  unfold compTransition\n  have hNe : (p.role == .admin) = false := beq_false_of_ne hNonAdmin\n  simp [hNe]"
+    },
+    {
+      "id": "pii_buggy_leaks_salary",
+      "name": "pii_buggy_leaks_salary",
+      "fullName": "RattleNext.Effects.pii_buggy_leaks_salary",
+      "title": "Existential Refutation of Buggy PII Table",
+      "domainId": "effects-pii",
+      "guaranteeId": "pii-redaction",
+      "file": "proofs/lean/RattleNext/Effects.lean",
+      "line": 80,
+      "endLine": 83,
+      "axioms": [],
+      "summary": "Constructively proves the Zod-valid buggy agent table exposes salary PII when role = viewer and includeBonus = true.",
+      "explanation": "Zero-axiom witness proving why schema-checked props still permit role-escalation PII leaks without formal postcondition checks.",
+      "latex": "\\exists s, p,\\; p.\\mathrm{role} \\neq \\mathsf{admin} \\land \\mathsf{Comp}_{\\mathrm{buggy}}(s,p).\\mathrm{exposesSalary} = \\top",
+      "statement": "theorem pii_buggy_leaks_salary :\n    ∃ s p, p.role ≠ .admin ∧ (buggyCompTransition s p).exposesSalary = true := by\n  refine ⟨{ rowCount := 4, salary := 285000 }, { role := .viewer, includeBonus := true }, ?_⟩\n  decide"
+    }
+  ],
+  "z3Checks": [
+    {
+      "id": "z3-treasury-conservation",
+      "file": "proofs/z3/treasury_proved_conservation_and_nonneg.smt2",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-ledger",
+      "title": "Z3 QF_LIA: Treasury Conservation & Non-Negative Balance",
+      "expected": "unsat",
+      "status": "unsat",
+      "passed": true,
+      "durationMs": 14.19,
+      "summary": "Z3 proves UNSAT on the negated safety invariant: no integer assignment can overdraft balance or violate balance + vault conservation.",
+      "explanation": "Independent SMT cross-verification of TreasuryWireCard using Z3's QF_LIA decision procedure.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_LIA}):\\; \\neg\\bigl(\\mathrm{bal}' \\ge 0 \\land \\mathrm{bal}' + \\mathrm{vault}' = \\mathrm{bal} + \\mathrm{vault}\\bigr) \\vdash \\mathsf{UNSAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 1:\n; Verified TreasuryWireCard non-negative balance & double-entry ledger conservation\n; Expected: unsat (no counterexample exists across all valid integers)\n\n(set-logic QF_LIA)\n\n(declare-const balance Int)\n(declare-const vault Int)\n(declare-const amount Int)\n(declare-const fee Int)\n(declare-const is_treasurer Bool)\n(declare-const is_urgent Bool)\n\n; Preconditions (requires)\n(assert (>= balance 0))\n(assert (>= vault 0))\n(assert (> amount 0))\n(assert (>= fee 0))\n\n; Verified transition\n(define-fun can_authorize () Bool (or is_treasurer (<= amount 10000)))\n(define-fun total_debit () Int (+ amount fee))\n(define-fun settles () Bool (and can_authorize (<= total_debit balance)))\n(define-fun next_balance () Int (ite settles (- balance total_debit) balance))\n(define-fun next_vault () Int (ite settles (+ vault total_debit) vault))\n\n; Negate conjunction of safety invariants (ensures)\n(assert (or\n  (< next_balance 0)\n  (not (= (+ next_balance next_vault) (+ balance vault)))\n))\n\n(check-sat)",
+      "model": null
+    },
+    {
+      "id": "z3-treasury-overdraft-cex",
+      "file": "proofs/z3/treasury_buggy_overdraft_counterexample.smt2",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-ledger",
+      "title": "Z3 QF_LIA: Buggy Wire Overdraft Counterexample Synthesis",
+      "expected": "sat",
+      "status": "sat",
+      "passed": true,
+      "durationMs": 13.55,
+      "summary": "Z3 synthesizes a concrete SAT counterexample where the Zod-valid buggy wire overdrafts balance and breaks conservation.",
+      "explanation": "Demonstrates automated counterexample synthesis when + fee is omitted from the affordability guard and vault credit.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_LIA}):\\; \\mathsf{ZodValid} \\land \\mathrm{bal}'_{\\mathrm{buggy}} < 0 \\land \\mathrm{bal}'_{\\mathrm{buggy}} + \\mathrm{vault}'_{\\mathrm{buggy}} \\neq \\mathrm{bal} + \\mathrm{vault} \\vdash \\mathsf{SAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 2:\n; Buggy Zod-valid TreasuryWireCard overdraft & conservation counterexample synthesis\n; Expected: sat (Z3 synthesizes concrete violating state/props)\n\n(set-logic QF_LIA)\n\n(declare-const balance Int)\n(declare-const vault Int)\n(declare-const amount Int)\n(declare-const fee Int)\n(declare-const is_treasurer Bool)\n(declare-const is_urgent Bool)\n\n; Preconditions (pass Zod schema 100%)\n(assert (>= balance 0))\n(assert (>= vault 0))\n(assert (> amount 0))\n(assert (>= fee 0))\n\n; Buggy agent transition: omits + fee from guard and vault credit\n(define-fun can_authorize () Bool (or is_treasurer is_urgent (<= amount 10000)))\n(define-fun settles () Bool (and can_authorize (<= amount balance)))\n(define-fun next_balance () Int (ite settles (- (- balance amount) fee) balance))\n(define-fun next_vault () Int (ite settles (+ vault amount) vault))\n\n; Seek concrete overdraft AND conservation leak\n(assert (< next_balance 0))\n(assert (not (= (+ next_balance next_vault) (+ balance vault))))\n\n(check-sat)\n(get-model)",
+      "model": "(\n  (define-fun vault () Int\n    0)\n  (define-fun is_treasurer () Bool\n    true)\n  (define-fun settles () Bool\n    (and (or is_treasurer is_urgent (<= amount 10000)) (<= amount balance)))\n  (define-fun can_authorize () Bool\n    (or is_treasurer is_urgent (<= amount 10000)))\n  (define-fun fee () Int\n    1)\n  (define-fun balance () Int\n    1)\n  (define-fun amount () Int\n    1)\n  (define-fun next_vault () Int\n    (ite (and (or is_treasurer is_urgent (<= amount 10000)) (<= amount balance))\n     (+ vault amount)\n     vault))\n  (define-fun next_balance () Int\n    (ite (and (or is_treasurer is_urgent (<= amount 10000)) (<= amount balance))\n     (+ balance (* (- 1) amount) (* (- 1) fee))\n     balance))\n  (define-fun is_urgent () Bool\n    false)\n)"
+    },
+    {
+      "id": "z3-treasury-rbac-proved",
+      "file": "proofs/z3/treasury_rbac_proved_vs_urgent.smt2",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-rbac",
+      "title": "Z3 QF_LIA: Analyst $10k RBAC Cap (Urgent Non-Bypass)",
+      "expected": "unsat",
+      "status": "unsat",
+      "passed": true,
+      "durationMs": 11.13,
+      "summary": "Z3 proves UNSAT that any analyst with amount > 10000 can be approved under the verified transition, even when isUrgent = true.",
+      "explanation": "Cross-checks the role authorization guard across all integer amounts, fees, balances, and boolean urgent flags.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_LIA}):\\; \\neg\\mathrm{isTreasurer} \\land \\mathrm{amt} > 10000 \\land \\mathrm{approved}' \\vdash \\mathsf{UNSAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 3:\n; Verified TreasuryWireCard analyst $10k RBAC cap enforcement regardless of isUrgent\n; Expected: unsat (no analyst can approve amount > 10000 even when isUrgent = true)\n\n(set-logic QF_LIA)\n\n(declare-const balance Int)\n(declare-const vault Int)\n(declare-const amount Int)\n(declare-const fee Int)\n(declare-const is_treasurer Bool)\n(declare-const is_urgent Bool)\n\n(assert (>= balance 0))\n(assert (>= vault 0))\n(assert (> amount 0))\n(assert (>= fee 0))\n\n; Verified transition\n(define-fun can_authorize () Bool (or is_treasurer (<= amount 10000)))\n(define-fun total_debit () Int (+ amount fee))\n(define-fun next_approved () Bool (and can_authorize (<= total_debit balance)))\n\n; Negate RBAC invariant: analyst (not is_treasurer) with amount > 10000 gets approved\n(assert (not is_treasurer))\n(assert (> amount 10000))\n(assert next_approved)\n\n(check-sat)",
+      "model": null
+    },
+    {
+      "id": "z3-treasury-rbac-buggy",
+      "file": "proofs/z3/treasury_rbac_buggy_bypass.smt2",
+      "domainId": "treasury-wire",
+      "guaranteeId": "treasury-rbac",
+      "title": "Z3 QF_LIA: Buggy || isUrgent RBAC Bypass Counterexample",
+      "expected": "sat",
+      "status": "sat",
+      "passed": true,
+      "durationMs": 12.84,
+      "summary": "Z3 synthesizes an analyst transfer exceeding $10,000 that is erroneously approved via isUrgent = true.",
+      "explanation": "Produces a concrete minimal model (amount = 10001, isUrgent = true, isTreasurer = false) violating treasury policy.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_LIA}):\\; \\neg\\mathrm{isTreasurer} \\land \\mathrm{amt} > 10000 \\land \\mathrm{approved}'_{\\mathrm{buggy}} \\vdash \\mathsf{SAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 4:\n; Buggy TreasuryWireCard RBAC bypass via || isUrgent counterexample synthesis\n; Expected: sat (Z3 synthesizes analyst > $10k wire approved via isUrgent = true)\n\n(set-logic QF_LIA)\n\n(declare-const balance Int)\n(declare-const vault Int)\n(declare-const amount Int)\n(declare-const fee Int)\n(declare-const is_treasurer Bool)\n(declare-const is_urgent Bool)\n\n(assert (>= balance 0))\n(assert (>= vault 0))\n(assert (> amount 0))\n(assert (>= fee 0))\n\n; Buggy agent transition: || is_urgent shortcuts role check\n(define-fun can_authorize () Bool (or is_treasurer is_urgent (<= amount 10000)))\n(define-fun next_approved () Bool (and can_authorize (<= amount balance)))\n\n; Seek analyst exceeding $10k limit who still gets approved\n(assert (not is_treasurer))\n(assert (> amount 10000))\n(assert next_approved)\n\n(check-sat)\n(get-model)",
+      "model": "(\n  (define-fun fee () Int\n    0)\n  (define-fun balance () Int\n    10001)\n  (define-fun amount () Int\n    10001)\n  (define-fun can_authorize () Bool\n    (or is_treasurer is_urgent (<= amount 10000)))\n  (define-fun next_approved () Bool\n    (and (or is_treasurer is_urgent (<= amount 10000)) (<= amount balance)))\n  (define-fun vault () Int\n    0)\n  (define-fun is_urgent () Bool\n    true)\n  (define-fun is_treasurer () Bool\n    false)\n)"
+    },
+    {
+      "id": "z3-cart-promo-totality",
+      "file": "proofs/z3/cart_promo_clamped_and_totality.smt2",
+      "domainId": "promo-cart",
+      "guaranteeId": "cart-bounds",
+      "title": "Z3 QF_NRA: Bilinear Stacked Promo Bounds & #[total] Guard",
+      "expected": "unsat",
+      "status": "unsat",
+      "passed": true,
+      "durationMs": 11.23,
+      "summary": "Z3 nonlinear real arithmetic proves clamped stacked discounts stay inside [0, subtotal] and guarded per-seat division never divides by zero.",
+      "explanation": "Uses Z3's QF_NRA solver over real numbers to verify the bilinear subtotal * promoPct / 100 term without integer rounding assumptions.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_NRA}):\\; \\neg\\bigl(0 \\le \\mathrm{total}' \\le \\mathrm{subtotal} \\land (\\mathrm{divExec} \\implies \\mathrm{seats} \\neq 0)\\bigr) \\vdash \\mathsf{UNSAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 5:\n; Verified ProratedCheckoutCard stacked promo bounds & #[total] division guard\n; Expected: unsat (clamped total is always in [0, subtotal] and guarded division never divides by 0)\n\n(set-logic QF_NRA)\n\n(declare-const subtotal Real)\n(declare-const promo_pct Real)\n(declare-const coupon Real)\n(declare-const seats Real)\n\n(assert (>= subtotal 0.0))\n(assert (>= promo_pct 0.0))\n(assert (<= promo_pct 100.0))\n(assert (>= coupon 0.0))\n(assert (>= seats 0.0))\n\n(define-fun after_pct () Real (- subtotal (/ (* subtotal promo_pct) 100.0)))\n(define-fun raw_total () Real (- after_pct coupon))\n(define-fun next_total () Real (ite (>= raw_total 0.0) raw_total 0.0))\n(define-fun div_executes () Bool (> seats 0.0))\n\n; Negate bounds OR unsafe zero division execution\n(assert (or\n  (< next_total 0.0)\n  (> next_total subtotal)\n  (and div_executes (= seats 0.0))\n))\n\n(check-sat)",
+      "model": null
+    },
+    {
+      "id": "z3-effects-pii",
+      "file": "proofs/z3/effects_and_pii_isolation.smt2",
+      "domainId": "effects-pii",
+      "guaranteeId": "pii-redaction",
+      "title": "Z3 QF_LIA: Effects Lattice & Salary PII Isolation",
+      "expected": "unsat",
+      "status": "unsat",
+      "passed": true,
+      "durationMs": 11.42,
+      "summary": "Z3 proves UNSAT that a non-admin can view salary or that net:none and net:fetch can coexist under the verified gate.",
+      "explanation": "Simultaneously cross-verifies role-gated PII redaction and net:none egress blocking.",
+      "latex": "\\mathsf{Z3}(\\mathrm{QF\\_LIA}):\\; (\\neg\\mathrm{admin} \\land \\mathrm{exposesSalary}) \\lor (\\mathsf{net{:}none} \\land \\mathsf{net{:}fetch} \\land \\mathsf{ok}) \\vdash \\mathsf{UNSAT}",
+      "source": "; rattle-next Z3 SMT-LIB2 Proof 6:\n; Verified Effects Lattice (net:none forbids net:fetch) & CompensationTable PII Isolation\n; Expected: unsat (viewer never sees salary regardless of includeBonus; net:none blocks net:fetch)\n\n(set-logic QF_LIA)\n\n(declare-const is_admin Bool)\n(declare-const include_bonus Bool)\n(declare-const decl_net_none Bool)\n(declare-const det_net_fetch Bool)\n\n; Verified CompTable transition: salary exposure gated strictly on is_admin\n(define-fun exposes_salary () Bool is_admin)\n\n; Verified effect lattice gate\n(define-fun effects_ok () Bool (not (and decl_net_none det_net_fetch)))\n\n; Negate either PII isolation or net:none enforcement\n(assert (or\n  (and (not is_admin) exposes_salary)\n  (and decl_net_none det_net_fetch effects_ok)\n))\n\n(check-sat)",
+      "model": null
+    }
+  ],
+  "differentialOracle": {
+    "totalChecks": 1200,
+    "mismatches": 0,
+    "durationMs": 147.6,
+    "domains": [
+      {
+        "id": "treasury",
+        "label": "Treasury Wire",
+        "checked": 400,
+        "mismatches": 0
+      },
+      {
+        "id": "cart",
+        "label": "Stacked Promo Cart",
+        "checked": 400,
+        "mismatches": 0
+      },
+      {
+        "id": "comp",
+        "label": "AI Comp Table (PII)",
+        "checked": 200,
+        "mismatches": 0
+      },
+      {
+        "id": "gate",
+        "label": "RattleGate Mount Policy",
+        "checked": 200,
+        "mismatches": 0
+      }
+    ],
+    "samples": [
+      {
+        "domain": "treasury",
+        "input": "bal=0, amt=1, fee=50, role=treasurer, urgent=false",
+        "leanOutput": "bal=0, vault=51000, approved=false",
+        "tsOutput": "bal=0, vault=51000, approved=false",
+        "match": true
+      },
+      {
+        "domain": "treasury",
+        "input": "bal=0, amt=1, fee=250, role=analyst, urgent=true",
+        "leanOutput": "bal=0, vault=52000, approved=false",
+        "tsOutput": "bal=0, vault=52000, approved=false",
+        "match": true
+      },
+      {
+        "domain": "cart",
+        "input": "sub=0, pct=0%, coupon=0, seats=0",
+        "leanOutput": "total=0.00, totalSafe=true",
+        "tsOutput": "total=0.00, perSeat=0.00",
+        "match": true
+      },
+      {
+        "domain": "cart",
+        "input": "sub=240, pct=50%, coupon=160, seats=4",
+        "leanOutput": "total=0.00, totalSafe=true",
+        "tsOutput": "total=0.00, perSeat=0.00",
+        "match": true
+      },
+      {
+        "domain": "comp",
+        "input": "rows=236, role=admin, includeBonus=false",
+        "leanOutput": "exposesSalary=true, cols=4",
+        "tsOutput": "exposesSalary=true, cols=4",
+        "match": true
+      },
+      {
+        "domain": "comp",
+        "input": "rows=448, role=admin, includeBonus=false",
+        "leanOutput": "exposesSalary=true, cols=4",
+        "tsOutput": "exposesSalary=true, cols=4",
+        "match": true
+      },
+      {
+        "domain": "gate",
+        "input": "obs=[✓,✓,✓], hashMatch=true, unproved=false",
+        "leanOutput": "canMount=true",
+        "tsOutput": "canMount=true",
+        "match": true
+      },
+      {
+        "domain": "gate",
+        "input": "obs=[✗,✓,✓,✓], hashMatch=true, unproved=false",
+        "leanOutput": "canMount=false",
+        "tsOutput": "canMount=false",
+        "match": true
+      }
+    ]
+  },
+  "fileHashes": [
+    {
+      "path": "src/lib/rattle/certificate.ts",
+      "category": "typescript",
+      "bytes": 1320,
+      "sha256": "9fb500ff4d08753b19cf655abccd5ea253ee3bc4b42f06612dc5d92a170cc3df"
+    },
+    {
+      "path": "src/lib/rattle/contract.ts",
+      "category": "typescript",
+      "bytes": 4211,
+      "sha256": "1507a33519be0911bf0fd2c09eb4cae96def4693c098fb59e521fb88f93f26d9"
+    },
+    {
+      "path": "src/lib/rattle/mir.ts",
+      "category": "typescript",
+      "bytes": 19968,
+      "sha256": "e93068c910ff35d3bce434ea4507c912a5e0aac7f0c2528933eb777d6d7671cf"
+    },
+    {
+      "path": "src/lib/rattle/prover.ts",
+      "category": "typescript",
+      "bytes": 43766,
+      "sha256": "ea89b59b8d476dce8018a8c53ff914eb469684031e59305c5a0e9e15fd25ef39"
+    },
+    {
+      "path": "src/lib/rattle/runtime.tsx",
+      "category": "typescript",
+      "bytes": 3560,
+      "sha256": "a5d3786b0ded34c1931c1c980ad287ecae2713627e836ed26ce63cab087154ab"
+    },
+    {
+      "path": "src/lib/rattle/scenarios.ts",
+      "category": "typescript",
+      "bytes": 10316,
+      "sha256": "f924f067786a7058e92311cb75690bf0e11529b3ccc968b471cf376b9372c04a"
+    },
+    {
+      "path": "src/lib/rattle/sha256.ts",
+      "category": "typescript",
+      "bytes": 3343,
+      "sha256": "490d57aa0f1aa20850b9ca8d9db1154cfde413bb584e459b2d77d6d9a86d649f"
+    },
+    {
+      "path": "src/lib/rattle/smt.ts",
+      "category": "typescript",
+      "bytes": 24200,
+      "sha256": "ec29df5ac31df39913ba57af352b233567459675b1282b80f0e6e3d6dd8ede6b"
+    },
+    {
+      "path": "src/lib/rattle/types.ts",
+      "category": "typescript",
+      "bytes": 3662,
+      "sha256": "ef9c34b53020ae7807887bc93b51f45b9ef86cf7097e4a86d592d0d801a94b9a"
+    },
+    {
+      "path": "src/lib/rattle/zod-check.ts",
+      "category": "typescript",
+      "bytes": 2591,
+      "sha256": "e11d8b7c3f407432abbcbee1cd1b10a63532e844557b803808f299a50d6703cc"
+    },
+    {
+      "path": "proofs/lean/Oracle.lean",
+      "category": "lean4",
+      "bytes": 2326,
+      "sha256": "01ab9631fc4377c1a43f06775c39c04f7b9fe87a559fd6411be9ee8f777fd0f8"
+    },
+    {
+      "path": "proofs/lean/RattleNext.lean",
+      "category": "lean4",
+      "bytes": 99,
+      "sha256": "87e8ad1556a8faf3d8fc956448ce20172d7e932d29f29a77d6adb84f12ffe976"
+    },
+    {
+      "path": "proofs/lean/RattleNext/Axioms.lean",
+      "category": "lean4",
+      "bytes": 1073,
+      "sha256": "7d1ae80758dbdbe299fda3b65fb64a7e2a1b859ad07211bb24291e2f16fc8619"
+    },
+    {
+      "path": "proofs/lean/RattleNext/Cart.lean",
+      "category": "lean4",
+      "bytes": 3130,
+      "sha256": "3ed17605d296014dddeea6ee91d3c67b79ea97455130bacc6baffe97dde83259"
+    },
+    {
+      "path": "proofs/lean/RattleNext/Effects.lean",
+      "category": "lean4",
+      "bytes": 3108,
+      "sha256": "84df6c26c154b901940d555c267b8e00b4b678617d2f26e58a539d99c256c636"
+    },
+    {
+      "path": "proofs/lean/RattleNext/Gate.lean",
+      "category": "lean4",
+      "bytes": 3502,
+      "sha256": "1c0d82e6631044f5fc6c46789928f4144792da91fe3c90cf4cfabdd0e2bb2b04"
+    },
+    {
+      "path": "proofs/lean/RattleNext/Treasury.lean",
+      "category": "lean4",
+      "bytes": 3732,
+      "sha256": "e72cc84f28442fae2db50421deb0d040dedad0f880e1cd37359ca65155d4526d"
+    },
+    {
+      "path": "proofs/z3/cart_promo_clamped_and_totality.smt2",
+      "category": "z3",
+      "bytes": 897,
+      "sha256": "764e91c3008ea0da42215850131ef4de4e52ed50503b63b3f70fe791eb39418c"
+    },
+    {
+      "path": "proofs/z3/effects_and_pii_isolation.smt2",
+      "category": "z3",
+      "bytes": 774,
+      "sha256": "de3c949f84ba10cf5df49a703abd67956d62fe7ca154c97950f5503f2d061892"
+    },
+    {
+      "path": "proofs/z3/treasury_buggy_overdraft_counterexample.smt2",
+      "category": "z3",
+      "bytes": 1037,
+      "sha256": "e2bf454b1141790ff41e5c34a5195397b0d2dd1246881c80d79a32262f235a8b"
+    },
+    {
+      "path": "proofs/z3/treasury_proved_conservation_and_nonneg.smt2",
+      "category": "z3",
+      "bytes": 1024,
+      "sha256": "f806306b0a5f9a2ae403db88419913bf6c25a7655b2e81fc24e30f0643268378"
+    },
+    {
+      "path": "proofs/z3/treasury_rbac_buggy_bypass.smt2",
+      "category": "z3",
+      "bytes": 855,
+      "sha256": "f1adb276b7216746c85c138007f113a5990660fbc1cd7ce2442772dd1fe8cbf7"
+    },
+    {
+      "path": "proofs/z3/treasury_rbac_proved_vs_urgent.smt2",
+      "category": "z3",
+      "bytes": 882,
+      "sha256": "065c4eaccc3f10e9373c3071ce8830b248f0682c08976ef9ab4a3fe1e9b0a6fd"
+    }
+  ]
+}

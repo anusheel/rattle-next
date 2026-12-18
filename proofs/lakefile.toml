@@ -1,0 +1,12 @@
+name = "rattle_next"
+version = "1.0.0"
+defaultTargets = ["RattleNext", "rattle_oracle"]
+
+[[lean_lib]]
+name = "RattleNext"
+srcDir = "lean"
+
+[[lean_exe]]
+name = "rattle_oracle"
+srcDir = "lean"
+root = "Oracle"
